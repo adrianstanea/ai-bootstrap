@@ -29,6 +29,8 @@ from typing import List, Optional, Tuple
 CONFIG = ".pre-commit-config.yaml"
 INVARIANTS = Path(".agents") / "invariants.md"
 GRAPH = Path("graphify-out") / "graph.json"
+# Explicit: `prek run` without --hook-stage also runs manual hooks (prek 0.6).
+PRE_COMMIT = ("--hook-stage", "pre-commit")
 SLOW_GROUP = "slow"
 STAMP = "agent-check-stop"
 FEEDBACK = 2
@@ -136,7 +138,7 @@ def cmd_post_edit(event: dict) -> int:
         return 0
     if not file.is_file():
         return 0
-    rc, out = run_fixing(repo, "--no-group", SLOW_GROUP, "--files", str(rel))
+    rc, out = run_fixing(repo, *PRE_COMMIT, "--no-group", SLOW_GROUP, "--files", str(rel))
     return 0 if rc == 0 else feedback(f"prek hooks failed on {rel}:", out)
 
 
@@ -187,7 +189,7 @@ def cmd_stop(event: dict) -> int:
         # inside this stop cycle is not repeated (the harness would otherwise loop).
         if verdict == "pass" or event.get("stop_hook_active"):
             return 0
-    for label, stage in (("pre-commit", ()), ("manual", ("--hook-stage", "manual"))):
+    for label, stage in (("pre-commit", PRE_COMMIT), ("manual", ("--hook-stage", "manual"))):
         rc, out = run_fixing(repo, *stage, "--files", *files)
         if rc != 0:
             if stamp:

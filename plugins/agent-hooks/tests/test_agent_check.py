@@ -97,6 +97,10 @@ class AgentCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.slow_runs(), 0)
 
+    def test_post_edit_leaves_manual_hooks_to_stop(self):
+        result = self.run_check("post-edit", event=self.edit("b.txt", "GATE_FAIL\n"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_post_edit_feeds_back_a_failure(self):
         result = self.run_check("post-edit", event=self.edit("b.txt", "BAD\n"))
         self.assertEqual(result.returncode, 2)
