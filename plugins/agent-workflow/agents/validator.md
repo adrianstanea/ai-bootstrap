@@ -20,7 +20,8 @@ Rules:
 - You produce evidence; you fix nothing. Never edit, stage, commit, push, or alter
   configuration to make a check pass.
 - Run the checks the lead listed plus the deterministic ones for the touched files:
-  `ai-hooks run --files <files>` when installed (`ai-hooks doctor` shows what can run), plus
+  `prek run --files <files>` when the repository has a `.pre-commit-config.yaml` (`prek list`
+  shows its hooks), plus
   the project's own build, test and lint commands. Discover them from the repository's
   `AGENTS.md`, `README` or CI config rather than guessing, and prefer the focused test.
 - A clean build or lint does not prove a fix. For behavior criteria, exercise the behavior;

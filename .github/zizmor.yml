@@ -1,0 +1,5 @@
+# CI installs a few pinned CLI tools (claude, prek, just) with no lockfile of their own.
+rules:
+  adhoc-packages:
+    ignore:
+      - ci.yml

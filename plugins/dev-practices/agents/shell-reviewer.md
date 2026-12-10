@@ -20,8 +20,8 @@ Process:
    In a Bashly project (a `bashly.yml` exists), review the source partials and `bashly.yml`, not
    the generated script; report a defect in generated output as "regenerate", never as an edit.
 2. Run `shellcheck --severity style -x <files>` and `bash -n <file>`. The repository's
-   `.shellcheckrc` applies; if `ai-hooks` is installed its shellcheck check already fails the
-   commit on warning and above, so
+   `.shellcheckrc` applies; where the repository's prek config runs ShellCheck it already fails
+   the commit on warning and above, so
    spend your effort on what a linter cannot see.
 3. Read each script against these checks, citing only what you can point to:
    - Strict mode: `set -euo pipefail` (or a stated reason it is off); no reliance on `set -e`

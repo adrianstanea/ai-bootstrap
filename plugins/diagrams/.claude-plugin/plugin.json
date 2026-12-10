@@ -1,4 +1,7 @@
 {
+  "author": {
+    "name": "Adrian Stanea"
+  },
   "description": "Mermaid and Graphviz diagram authoring skills with static validators.",
   "keywords": [
     "mermaid",

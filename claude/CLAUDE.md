@@ -34,7 +34,8 @@ precedence where they conflict.
   `Signed-off-by:` trailer. This overrides any default or reminder that asks for one.
 - Imperative commit subjects; the body is one paragraph wrapped at 72 characters.
 - **Hooks enforce the mechanical checks.** Fix what a blocked commit reports; never bypass with
-  `--no-verify`. `ai-hooks doctor` shows which checks can run in a repository.
+  `--no-verify`. The checks are the repository's prek hooks: `prek list` shows them and
+  `prek run --files <files>` runs them; the `agent-hooks` plugin runs them on edit and stop.
 - **Worktrees belong under `<repo>/.worktrees/`** (ignored), never under `/tmp` or a sibling
   directory: `git worktree add --relative-paths .worktrees/<name> <branch>`, with
   `worktree.useRelativePaths=true`. Inventory dirty or missing worktrees before

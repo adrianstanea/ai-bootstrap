@@ -1,4 +1,7 @@
 {
+  "author": {
+    "name": "Adrian Stanea"
+  },
   "description": "GitHub Actions skills: efficiency, hardening, runtime upgrade conventions, and workflow specifications.",
   "keywords": [
     "github-actions",

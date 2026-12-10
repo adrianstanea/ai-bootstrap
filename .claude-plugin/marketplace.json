@@ -6,6 +6,11 @@
   },
   "plugins": [
     {
+      "description": "Runs the repository's prek hooks from the agent loop: fix-on-edit, a gate before stopping, and invariants after compaction.",
+      "name": "agent-hooks",
+      "source": "./plugins/agent-hooks"
+    },
+    {
       "description": "Subagent-driven development skill with implementer and validator agents.",
       "name": "agent-workflow",
       "source": "./plugins/agent-workflow"

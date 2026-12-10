@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Adrian Stanea
+# SPDX-License-Identifier: BSD-3-Clause
+"""Run a repository's prek hooks from an agent harness (Claude Code, GitHub Copilot).
+
+    agent-check post-edit       PostToolUse: hooks outside the `slow` group on the edited file
+    agent-check stop            Stop: every hook, then the manual stage, on the branch's changes
+    agent-check context         SessionStart: graphify hint; .agents/invariants.md after compaction
+    agent-check graphify MODE   PreToolUse: `graphify hook-guard MODE` when the repo has a graph
+
+The event JSON arrives on stdin. Exit 2 with a message on stderr is the harness's signal to
+feed the message back to the model. A repository without prek on PATH or without a
+.pre-commit-config.yaml at its root is left alone, so the plugin is safe to enable everywhere.
+What to run, on which files and in which stage is the prek config's job, not this script's.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+CONFIG = ".pre-commit-config.yaml"
+INVARIANTS = Path(".agents") / "invariants.md"
+GRAPH = Path("graphify-out") / "graph.json"
+SLOW_GROUP = "slow"
+STAMP = "agent-check-stop"
+FEEDBACK = 2
+TAIL_LINES = 80
+BASE_REFS = ("origin/HEAD", "origin/main", "main", "origin/master", "master")
+GRAPHIFY_CONTEXT = (
+    "A graphify knowledge graph exists at graphify-out/graph.json. "
+    '`graphify query "<question>"`, `graphify path "<A>" "<B>"` and `graphify explain '
+    '"<concept>"` return a scoped subgraph that is usually much smaller than grep output or '
+    "GRAPH_REPORT.md. `graphify update .` refreshes the graph after code changes (AST-only). "
+    "A committed graph.json is rewritten whole on every build, so a large diff to it is expected."
+)
+
+
+def read_event() -> dict:
+    try:
+        event = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return event if isinstance(event, dict) else {}
+
+
+def git(repo, *args: str) -> Optional[str]:
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def find_repo(event: dict) -> Optional[Path]:
+    start = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    top = git(start, "rev-parse", "--show-toplevel")
+    return Path(top) if top else None
+
+
+def prek_repo(event: dict) -> Optional[Path]:
+    repo = find_repo(event)
+    if repo is None or shutil.which("prek") is None or not (repo / CONFIG).exists():
+        return None
+    return repo
+
+
+def prek(repo: Path, *args: str) -> Tuple[int, str]:
+    result = subprocess.run(
+        ["prek", "run", "--color", "never", "--no-progress", *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return result.returncode, result.stdout + result.stderr
+
+
+def run_fixing(repo: Path, *args: str) -> Tuple[int, str]:
+    # A fixer that rewrites files fails the run that changed them, so the rerun decides.
+    rc, out = prek(repo, *args)
+    if rc != 0:
+        rc, out = prek(repo, *args)
+    return rc, out
+
+
+def feedback(title: str, output: str) -> int:
+    lines = output.rstrip().splitlines()
+    if len(lines) > TAIL_LINES:
+        lines = ["[...]"] + lines[-TAIL_LINES:]
+    print(title, *lines, sep="\n", file=sys.stderr)
+    return FEEDBACK
+
+
+def edited_path(event: dict) -> Optional[str]:
+    tool_input = event.get("tool_input") or {}
+    path = tool_input.get("file_path") or tool_input.get("path")
+    raw = event.get("toolArgs")  # Copilot passes the tool arguments as a JSON string
+    if not path and isinstance(raw, str):
+        try:
+            args = json.loads(raw)
+        except json.JSONDecodeError:
+            args = {}
+        if isinstance(args, dict):
+            path = args.get("path") or args.get("file_path")
+    return path if isinstance(path, str) else None
+
+
+def cmd_post_edit(event: dict) -> int:
+    repo = prek_repo(event)
+    path = edited_path(event)
+    if repo is None or not path:
+        return 0
+    file = Path(event.get("cwd") or repo, path)
+    # resolve() maps a file linked in from another repo outside this one, which is skipped.
+    try:
+        rel = file.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return 0
+    if not file.is_file():
+        return 0
+    rc, out = run_fixing(repo, "--no-group", SLOW_GROUP, "--files", str(rel))
+    return 0 if rc == 0 else feedback(f"prek hooks failed on {rel}:", out)
+
+
+def merge_base(repo: Path) -> Optional[str]:
+    for ref in BASE_REFS:
+        if git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"):
+            return git(repo, "merge-base", "HEAD", ref)
+    return None
+
+
+def changed_files(repo: Path) -> List[str]:
+    commands = [["diff", "--name-only", "--diff-filter=d", "HEAD"]]
+    base = merge_base(repo)
+    if base:
+        commands.append(["diff", "--name-only", "--diff-filter=d", base])
+    commands.append(["ls-files", "--others", "--exclude-standard"])
+    names = set()
+    for command in commands:
+        names.update((git(repo, *command) or "").splitlines())
+    return sorted(
+        n for n in names if n and (repo / n).is_file() and not (repo / n).is_symlink()
+    )
+
+
+def fingerprint(repo: Path, files: List[str]) -> str:
+    digest = hashlib.sha256((repo / CONFIG).read_bytes())
+    for name in files:
+        digest.update(
+            name.encode() + b"\0" + hashlib.sha256((repo / name).read_bytes()).digest()
+        )
+    return digest.hexdigest()
+
+
+def cmd_stop(event: dict) -> int:
+    repo = prek_repo(event)
+    if repo is None:
+        return 0
+    files = changed_files(repo)
+    if not files:
+        return 0
+    git_dir = git(repo, "rev-parse", "--absolute-git-dir")
+    stamp = Path(git_dir) / STAMP if git_dir else None
+    key = fingerprint(repo, files)
+    recorded = stamp.read_text() if stamp and stamp.is_file() else ""
+    verdict, _, previous = recorded.partition(":")
+    if previous == key:
+        # Unchanged since the last verdict: a pass stays a pass, and a failure already fed back
+        # inside this stop cycle is not repeated (the harness would otherwise loop).
+        if verdict == "pass" or event.get("stop_hook_active"):
+            return 0
+    for label, stage in (("pre-commit", ()), ("manual", ("--hook-stage", "manual"))):
+        rc, out = run_fixing(repo, *stage, "--files", *files)
+        if rc != 0:
+            if stamp:
+                stamp.write_text(f"fail:{fingerprint(repo, changed_files(repo))}")
+            return feedback(f"prek {label} hooks failed on this branch's changes:", out)
+    if stamp:
+        stamp.write_text(f"pass:{fingerprint(repo, changed_files(repo))}")
+    return 0
+
+
+def cmd_context(event: dict) -> int:
+    repo = find_repo(event)
+    if repo is None:
+        return 0
+    parts = []
+    if event.get("source") == "compact" and (repo / INVARIANTS).is_file():
+        parts.append((repo / INVARIANTS).read_text().strip())
+    if (repo / GRAPH).is_file():
+        parts.append(GRAPHIFY_CONTEXT)
+    if parts:
+        print("\n\n".join(parts))
+    return 0
+
+
+def cmd_graphify(mode: str) -> int:
+    # stdin is graphify's to read, so the repo comes from the environment, not the event.
+    repo = find_repo({})
+    executable = shutil.which("graphify")
+    if repo is None or executable is None or not (repo / GRAPH).is_file():
+        return 0
+    os.chdir(repo)
+    os.execv(executable, [executable, "hook-guard", mode])
+    return 0  # unreachable
+
+
+def main(argv: List[str]) -> int:
+    commands = {"post-edit": cmd_post_edit, "stop": cmd_stop, "context": cmd_context}
+    if len(argv) == 2 and argv[0] == "graphify":
+        return cmd_graphify(argv[1])
+    if len(argv) != 1 or argv[0] not in commands:
+        print(__doc__, file=sys.stderr)
+        return 64
+    return commands[argv[0]](read_event())
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

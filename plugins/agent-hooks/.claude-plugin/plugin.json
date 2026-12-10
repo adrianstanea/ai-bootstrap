@@ -1,0 +1,13 @@
+{
+  "author": {
+    "name": "Adrian Stanea"
+  },
+  "description": "Runs the repository's prek hooks from the agent loop: fix-on-edit, a gate before stopping, and invariants after compaction.",
+  "keywords": [
+    "hooks",
+    "prek",
+    "pre-commit"
+  ],
+  "name": "agent-hooks",
+  "version": "0.1.0"
+}

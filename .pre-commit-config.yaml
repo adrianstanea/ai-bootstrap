@@ -1,0 +1,45 @@
+# Git hooks, run by prek (`prek install`). The same hooks run in CI (`just ci`) and from the
+# agent loop (the agent-hooks plugin). Commit message policy and the gitleaks commit scan are
+# global hooks from the dotfiles, so they are not repeated here.
+minimum_prek_version: "0.6.0"
+default_stages: [pre-commit]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-json
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.13
+    hooks:
+      # Scoped to code this repo maintains; the skills' bundled scripts keep their own style.
+      - id: ruff-check
+        files: ^(plugins/agent-hooks/|tools/)
+      - id: ruff-format
+        files: ^(plugins/agent-hooks/|tools/)
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.31.1
+    hooks:
+      - id: zizmor
+  - repo: local
+    hooks:
+      - id: check-skills
+        name: check-skills
+        entry: just check-skills
+        language: system
+        files: ^plugins/.*/skills/
+        pass_filenames: false
+      - id: agent-check-tests
+        name: agent-check-tests
+        entry: just test
+        language: system
+        files: ^plugins/agent-hooks/
+        pass_filenames: false
+        groups: [slow]

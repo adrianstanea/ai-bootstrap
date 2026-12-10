@@ -40,9 +40,24 @@ MAX_LINES = 500
 MAX_DESCRIPTION_SOFT = 600
 MAX_BUDGET = 8000
 ALLOWED_KEYS = {
-    "name", "description", "license", "compatibility", "metadata", "allowed-tools",
-    "when_to_use", "disable-model-invocation", "user-invocable", "disallowed-tools", "model",
-    "effort", "context", "agent", "hooks", "paths", "argument-hint", "arguments",
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "metadata",
+    "allowed-tools",
+    "when_to_use",
+    "disable-model-invocation",
+    "user-invocable",
+    "disallowed-tools",
+    "model",
+    "effort",
+    "context",
+    "agent",
+    "hooks",
+    "paths",
+    "argument-hint",
+    "arguments",
 }
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 TICK_PATH_RE = re.compile(r"`((?:references|scripts|assets)/[^`\s*<>{}]+)`")
@@ -84,9 +99,13 @@ def check_skill(skill_dir: Path) -> tuple[list[str], dict]:
         errors.append("frontmatter `name` is missing")
     else:
         if len(name) > MAX_NAME or not NAME_RE.match(name):
-            errors.append(f"`name` {name!r} must be lowercase-hyphen, <= {MAX_NAME} chars")
+            errors.append(
+                f"`name` {name!r} must be lowercase-hyphen, <= {MAX_NAME} chars"
+            )
         if name != skill_dir.name:
-            errors.append(f"`name` {name!r} must match the directory name {skill_dir.name!r}")
+            errors.append(
+                f"`name` {name!r} must match the directory name {skill_dir.name!r}"
+            )
 
     description = front.get("description")
     when_to_use = front.get("when_to_use")
@@ -97,26 +116,34 @@ def check_skill(skill_dir: Path) -> tuple[list[str], dict]:
         errors.append("frontmatter `description` is missing or empty")
     else:
         # Claude Code lists description and when_to_use together, so both count.
-        description = "\n".join(filter(None, [description.strip(), (when_to_use or "").strip()]))
+        description = "\n".join(
+            filter(None, [description.strip(), (when_to_use or "").strip()])
+        )
         length = len(description)
         info["description_chars"] = length
         if length > MAX_DESCRIPTION:
             errors.append(f"`description` is {length} chars, max {MAX_DESCRIPTION}")
         elif length > MAX_DESCRIPTION_SOFT:
-            errors.append(f"`description` is {length} chars, max {MAX_DESCRIPTION_SOFT} for routing")
+            errors.append(
+                f"`description` is {length} chars, max {MAX_DESCRIPTION_SOFT} for routing"
+            )
         if TAG_RE.search(description):
             errors.append("`description` contains an XML-like <tag>")
 
     compatibility = front.get("compatibility")
     if isinstance(compatibility, str) and len(compatibility) > MAX_COMPATIBILITY:
-        errors.append(f"`compatibility` is {len(compatibility)} chars, max {MAX_COMPATIBILITY}")
+        errors.append(
+            f"`compatibility` is {len(compatibility)} chars, max {MAX_COMPATIBILITY}"
+        )
 
     info["model_invocable"] = front.get("disable-model-invocation") is not True
 
     lines = text.count("\n") + 1
     info["lines"] = lines
     if lines > MAX_LINES:
-        errors.append(f"SKILL.md is {lines} lines, max {MAX_LINES}; move detail to references/")
+        errors.append(
+            f"SKILL.md is {lines} lines, max {MAX_LINES}; move detail to references/"
+        )
     errors.extend(check_links(skill_dir, text))
     return errors, info
 
@@ -145,9 +172,14 @@ def main() -> int:
     default = Path(__file__).resolve().parent.parent / "plugins"
     parser = argparse.ArgumentParser(description="Validate SKILL.md files.")
     parser.add_argument("skills_root", nargs="?", type=Path, default=default)
-    parser.add_argument("--json", action="store_true", help="print a JSON report on stdout")
-    parser.add_argument("--strict-budget", action="store_true",
-                        help=f"fail when model-invocable descriptions exceed {MAX_BUDGET} chars")
+    parser.add_argument(
+        "--json", action="store_true", help="print a JSON report on stdout"
+    )
+    parser.add_argument(
+        "--strict-budget",
+        action="store_true",
+        help=f"fail when model-invocable descriptions exceed {MAX_BUDGET} chars",
+    )
     args = parser.parse_args()
     skills_root = args.skills_root
     if not skills_root.is_dir():
@@ -166,12 +198,16 @@ def main() -> int:
         errors, info = check_skill(skill_dir)
         if info["model_invocable"]:
             budget += info["description_chars"]
-        skills.append({"skill": skill_dir.name, "path": str(skill_dir), "errors": errors, **info})
+        skills.append(
+            {"skill": skill_dir.name, "path": str(skill_dir), "errors": errors, **info}
+        )
 
     problems = sum(len(s["errors"]) for s in skills)
     warnings = []
     if budget > MAX_BUDGET:
-        message = f"model-invocable description budget is {budget} chars, max {MAX_BUDGET}"
+        message = (
+            f"model-invocable description budget is {budget} chars, max {MAX_BUDGET}"
+        )
         if args.strict_budget:
             problems += 1
             skills.append({"skill": "(budget)", "path": "", "errors": [message]})
@@ -179,8 +215,14 @@ def main() -> int:
             warnings.append(message)
 
     if args.json:
-        report = {"ok": problems == 0, "problems": problems, "description_budget": budget,
-                  "budget_limit": MAX_BUDGET, "warnings": warnings, "skills": skills}
+        report = {
+            "ok": problems == 0,
+            "problems": problems,
+            "description_budget": budget,
+            "budget_limit": MAX_BUDGET,
+            "warnings": warnings,
+            "skills": skills,
+        }
         print(json.dumps(report, indent=2))
         return 1 if problems else 0
 

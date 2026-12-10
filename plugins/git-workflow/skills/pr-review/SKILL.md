@@ -105,7 +105,7 @@ tool that could not run is reported as `not run`; it does not stop the review.
 
 | Covers                | Command                                                         | Notes                                              |
 | --------------------- | --------------------------------------------------------------- | -------------------------------------------------- |
-| Hook-managed checks   | `ai-hooks run --since <base>` (or `ai-hooks run --staged`)      | If `ai-hooks` is installed; `ai-hooks doctor` lists what can run |
+| Hook-managed checks   | `prek run --from-ref <base>` (add `--hook-stage manual` for slow gates) | If the repo has a `.pre-commit-config.yaml`; `prek list` shows the hooks |
 | Project-listed checks | lint, format and test commands in `AGENTS.md`, `README`, CI     | Check only, never rewrite; run the focused ones    |
 
 To add a tool, add a row here. Nothing else needs to change.

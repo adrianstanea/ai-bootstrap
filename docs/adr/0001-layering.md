@@ -1,5 +1,8 @@
 # 1. Split personal AI tooling from project configuration
 
+Status: accepted; the installer, sync and engine parts are superseded by
+[0002](0002-standard-tooling.md).
+
 ## Context
 
 AI-agent configuration grew inside one project's config repository. It mixed three kinds of

@@ -1,4 +1,7 @@
 {
+  "author": {
+    "name": "Adrian Stanea"
+  },
   "description": "Git workflow skills and PR reviewer agent: commit messages, commit planning, pull requests, and review.",
   "keywords": [
     "git",

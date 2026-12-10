@@ -3,29 +3,22 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "ai-hooks hook SessionStart",
-        "timeout": 120
-      }
-    ],
-    "PreToolUse": [
-      {
-        "type": "command",
-        "command": "ai-hooks hook PreToolUse",
+        "command": "agent-check context",
         "timeout": 10
       }
     ],
     "PostToolUse": [
       {
         "type": "command",
-        "command": "ai-hooks hook PostToolUse",
+        "command": "agent-check post-edit",
         "timeout": 120
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "ai-hooks hook Stop",
-        "timeout": 300
+        "command": "agent-check stop",
+        "timeout": 900
       }
     ]
   }

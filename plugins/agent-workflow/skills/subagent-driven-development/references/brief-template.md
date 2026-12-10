@@ -30,7 +30,7 @@ Acceptance criteria: unconsumed-parameter warning still fires; gain unit test pa
 ```text
 Objective: Confirm the gain change meets the criteria.
 Acceptance criteria: the project's test command passes;
-  `ai-hooks run --files src/gain/gain_node.cpp` passes.
+  `prek run --files src/gain/gain_node.cpp` passes.
 ```
 
 ## Reading the report

@@ -19,7 +19,7 @@ job each in a fresh context and return condensed evidence. Subagent model policy
 
 When asked to plan work with subagents, or before starting it, the plan states all six:
 
-1. **Acceptance gate first**: named tests, presets, `ai-hooks` checks or doc build whose output
+1. **Acceptance gate first**: named tests, presets, `prek` hooks or doc build whose output
    proves completion, never a worker's claim.
 2. **One bounded task per worker**, each with its owned files; no two workers own the same file.
 3. **Validator separate from implementer** (`agent-workflow:validator`), then review.
@@ -49,7 +49,7 @@ For exploration, design and bug review prefer upstream `code-explorer`, `code-ar
 
 ## Procedure
 
-1. **Gate.** List the evidence that proves completion: named tests or presets, `ai-hooks`
+1. **Gate.** List the evidence that proves completion: named tests or presets, `prek`
    checks, a doc build, a review verdict, explicit user approval.
 2. **Explore** with read-only workers; keep answers, not file contents, in lead context.
 3. **Plan.** Per task: goal, owned files, constraints, required evidence.
