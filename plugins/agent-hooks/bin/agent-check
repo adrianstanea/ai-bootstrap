@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -73,9 +74,17 @@ def prek_repo(event: dict) -> Optional[Path]:
     return repo
 
 
+def config_args(repo: Path) -> List[str]:
+    # Run what `git commit` runs: a hook installed with `prek install -c <config>` uses one
+    # config and no workspace discovery (nested configs ignored), so the agent must too.
+    command = git(repo, "config", "--get", "hook.prek-managed-pre-commit.command") or ""
+    match = re.search(r"--config=(\"[^\"]+\"|'[^']+'|\S+)", command)
+    return ["--config", match.group(1).strip("\"'")] if match else []
+
+
 def prek(repo: Path, *args: str) -> Tuple[int, str]:
     result = subprocess.run(
-        ["prek", "run", "--color", "never", "--no-progress", *args],
+        ["prek", "run", *config_args(repo), "--color", "never", "--no-progress", *args],
         cwd=repo,
         capture_output=True,
         text=True,

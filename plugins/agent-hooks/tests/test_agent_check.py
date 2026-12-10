@@ -169,6 +169,26 @@ class AgentCheckTest(unittest.TestCase):
         compact = self.run_check("context", event={"source": "compact"})
         self.assertIn("Never use std::", compact.stdout)
 
+    def test_follows_the_config_the_git_hook_was_installed_with(self):
+        nested = self.repo / "sub"
+        nested.mkdir()
+        (nested / ".pre-commit-config.yaml").write_text(
+            "repos:\n  - repo: local\n    hooks:\n      - id: nested-fail\n"
+            "        name: nested-fail\n        entry: 'false'\n        language: system\n"
+        )
+        (nested / "x.txt").write_text("fine\n")
+        edit = {"tool_input": {"file_path": str(nested / "x.txt")}}
+        # Workspace mode (no -c): the nested project's failing hook runs.
+        self.assertEqual(self.run_check("post-edit", event=edit).returncode, 2)
+        subprocess.run(
+            ["prek", "install", "-c", ".pre-commit-config.yaml"],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+        )
+        # Installed with -c: like `git commit`, only the root config applies.
+        self.assertEqual(self.run_check("post-edit", event=edit).returncode, 0)
+
     def test_unknown_command_is_a_usage_error(self):
         self.assertEqual(self.run_check("bogus").returncode, 64)
 
